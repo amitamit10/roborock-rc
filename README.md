@@ -49,11 +49,10 @@ git --version
 ### Step 3 — Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/roborock-rc.git
+git clone https://github.com/amitamit10/roborock-rc.git
 cd roborock-rc
 ```
 
-> Replace `YOUR_USERNAME` with the actual GitHub username.
 
 ---
 
