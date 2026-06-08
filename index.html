@@ -296,7 +296,6 @@
   <div class="row"><span class="keys">Y/X/B buttons</span><span class="action">Socks/Shoes/Towel</span></div>
   <div class="row"><span class="keys"><kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd></span><span class="action">Object shortcuts</span></div>
   <div class="row"><span class="keys">Start / <kbd>H</kbd></span><span class="action">Dock</span></div>
-  <div class="row"><span class="keys"><kbd>[</kbd> / <kbd>]</kbd></span><span class="action">Speed −/+</span></div>
 </div>
 
 <!-- Speed control -->
@@ -474,10 +473,6 @@ document.addEventListener('keydown', (e) => {
     send({ type: 'stop' });
   } else if (e.key === 'h' || e.key === 'H') {
     send({ type: 'dock' });
-  } else if (e.key === '[') {
-    setSpeed(speedPct - 25);
-  } else if (e.key === ']') {
-    setSpeed(speedPct + 25);
   }
 });
 
