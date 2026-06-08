@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roborock RC</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    color: #d0d0d0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    user-select: none;
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 200;
+    letter-spacing: 8px;
+    color: #fff;
+    text-transform: uppercase;
+  }
+
+  /* ── Webcam ── */
+  #cam-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    background: #0f0f0f;
+    border: 1px solid #1e1e1e;
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 16/9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #cam-wrap.hidden { display: none; }
+  #webcam {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* mirror */
+  }
+  #cam-placeholder {
+    color: #333;
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 20px;
+  }
+  #cam-toggle {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid #333;
+    color: #888;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    z-index: 10;
+  }
+  #cam-toggle:hover { color: #fff; border-color: #666; }
+
+  /* ── Status bar ── */
+  #status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+  }
+  #dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #333;
+    transition: background 0.4s, box-shadow 0.4s;
+    flex-shrink: 0;
+  }
+  #dot.connecting { background: #ff9800; box-shadow: 0 0 8px #ff9800; }
+  #dot.connected  { background: #4caf50; box-shadow: 0 0 10px #4caf50; }
+  #dot.rc         { background: #2196f3; box-shadow: 0 0 10px #2196f3; animation: pulse 1.5s ease-in-out infinite; }
+  #dot.error      { background: #f44336; box-shadow: 0 0 8px #f44336; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  #status-text { color: #aaa; min-width: 200px; }
+  #input-badge {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: #666;
+    min-width: 80px;
+    text-align: center;
+  }
+  #input-badge.active { color: #2196f3; border-color: #2196f3; }
+
+  /* ── Arm toast ── */
+  #arm-toast {
+    font-size: 0.78rem;
+    height: 18px;
+    letter-spacing: 1px;
+    transition: opacity 0.3s;
+    opacity: 0;
+  }
+  #arm-toast.ok  { color: #4caf50; opacity: 1; }
+  #arm-toast.err { color: #f44336; opacity: 1; }
+
+  /* ── Controls grid ── */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 40px;
+    border: 1px solid #1e1e1e;
+    background: #0f0f0f;
+    padding: 16px 24px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 0;
+  }
+  .keys { color: #888; flex-shrink: 0; }
+  .action { color: #555; text-align: right; }
+  kbd {
+    display: inline-block;
+    background: #1c1c1c;
+    border: 1px solid #333;
+    border-bottom: 2px solid #444;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 0.7rem;
+    color: #aaa;
+  }
+
+  /* ── Arm panel ── */
+  .arm-panel {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .arm-btn {
+    background: #111;
+    border: 1px solid #2a2a2a;
+    color: #777;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .arm-btn:hover  { background: #1a1a2a; color: #99aaff; border-color: #3a3a6a; }
+  .arm-btn:active { background: #2a2a4a; }
+  .arm-btn.sent   { border-color: #4caf50; color: #4caf50; }
+  .arm-btn.failed { border-color: #f44336; color: #f44336; }
+
+  /* ── Dock button ── */
+  #dock-btn {
+    background: #0d0d1a;
+    border: 1px solid #2a2a5a;
+    color: #6666aa;
+    padding: 8px 22px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    letter-spacing: 2px;
+    transition: background 0.15s, color 0.15s;
+  }
+  #dock-btn:hover { background: #1a1a3a; color: #aaaaff; }
+</style>
+</head>
+<body>
+
+<h1>Roborock RC</h1>
+
+<!-- Webcam -->
+<div id="cam-wrap">
+  <video id="webcam" autoplay playsinline muted></video>
+  <div id="cam-placeholder">WEBCAM OFF<br><br><small>click START CAM below</small></div>
+  <button id="cam-toggle" onclick="toggleCam()">START CAM</button>
+</div>
+
+<!-- Status -->
+<div id="status-bar">
+  <div id="dot" class="connecting"></div>
+  <span id="status-text">Connecting…</span>
+  <span id="input-badge">—</span>
+</div>
+
+<!-- Arm feedback -->
+<div id="arm-toast"></div>
+
+<!-- Key reference -->
+<div class="controls">
+  <div class="row"><span class="keys"><kbd>W</kbd>/<kbd>↑</kbd></span><span class="action">Forward</span></div>
+  <div class="row"><span class="keys">Left stick</span><span class="action">Move</span></div>
+  <div class="row"><span class="keys"><kbd>S</kbd>/<kbd>↓</kbd></span><span class="action">Backward</span></div>
+  <div class="row"><span class="keys">Right trigger</span><span class="action">Grab</span></div>
+  <div class="row"><span class="keys"><kbd>A</kbd>/<kbd>D</kbd></span><span class="action">Turn</span></div>
+  <div class="row"><span class="keys">Left trigger</span><span class="action">Retract arm</span></div>
+  <div class="row"><span class="keys"><kbd>E</kbd> grab  <kbd>Q</kbd> retract</span><span class="action">Arm</span></div>
+  <div class="row"><span class="keys">Y/X/B buttons</span><span class="action">Socks/Shoes/Towel</span></div>
+  <div class="row"><span class="keys"><kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd></span><span class="action">Object shortcuts</span></div>
+  <div class="row"><span class="keys">Start / <kbd>H</kbd></span><span class="action">Dock</span></div>
+</div>
+
+<!-- Arm buttons -->
+<div class="arm-panel">
+  <button class="arm-btn" id="btn-grab"   onclick="armAction('grab')">GRAB</button>
+  <button class="arm-btn" id="btn-retract" onclick="armAction('retract')">RETRACT</button>
+  <button class="arm-btn" id="btn-socks"  onclick="armAction('pick_socks')">SOCKS</button>
+  <button class="arm-btn" id="btn-shoes"  onclick="armAction('pick_shoes')">SHOES</button>
+  <button class="arm-btn" id="btn-towel"  onclick="armAction('pick_towel')">TOWEL</button>
+</div>
+
+<button id="dock-btn" onclick="send({type:'dock'})">⏹ DOCK</button>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+const dot        = document.getElementById('dot');
+const statusText = document.getElementById('status-text');
+const inputBadge = document.getElementById('input-badge');
+const armToast   = document.getElementById('arm-toast');
+const webcamEl   = document.getElementById('webcam');
+const camPlaceholder = document.getElementById('cam-placeholder');
+const camToggle  = document.getElementById('cam-toggle');
+
+let ws         = null;
+let keysHeld   = {};
+let lastSource = null;
+let prevBtns   = {};
+let lastVel    = 0, lastOmega = 0;
+let camStream  = null;
+let toastTimer = null;
+const DEADZONE = 0.12;
+
+// Map action name → button element id
+const armBtnMap = {
+  grab: 'btn-grab', retract: 'btn-retract',
+  pick_socks: 'btn-socks', pick_shoes: 'btn-shoes', pick_towel: 'btn-towel',
+};
+
+// ── Webcam ─────────────────────────────────────────────────────────────────
+async function toggleCam() {
+  if (camStream) {
+    camStream.getTracks().forEach(t => t.stop());
+    camStream = null;
+    webcamEl.srcObject = null;
+    webcamEl.style.display = 'none';
+    camPlaceholder.style.display = 'flex';
+    camToggle.textContent = 'START CAM';
+  } else {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      webcamEl.srcObject = camStream;
+      webcamEl.style.display = 'block';
+      camPlaceholder.style.display = 'none';
+      camToggle.textContent = 'STOP CAM';
+    } catch (err) {
+      camPlaceholder.innerHTML = 'Camera denied<br><small>' + err.message + '</small>';
+    }
+  }
+}
+
+// ── WebSocket ──────────────────────────────────────────────────────────────
+function connect() {
+  setStatus('connecting', 'Connecting…');
+  ws = new WebSocket(`ws://${location.host}/ws`);
+
+  ws.onopen = () => setStatus('connected', 'Connected — entering RC mode…');
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'status') {
+      setStatus(msg.msg.toLowerCase().includes('rc') ? 'rc' : 'connected', msg.msg);
+    } else if (msg.type === 'arm_result') {
+      flashArmBtn(msg.action, msg.ok);
+      showToast(
+        msg.ok ? `✓ ${msg.action.replace('_', ' ')}` : `✗ ${msg.action}: ${msg.error}`,
+        msg.ok ? 'ok' : 'err'
+      );
+    }
+  };
+
+  ws.onclose = () => {
+    setStatus('error', 'Disconnected — retrying in 3 s…');
+    clearSource();
+    setTimeout(connect, 3000);
+  };
+
+  ws.onerror = () => setStatus('error', 'Connection error');
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function setStatus(state, text) {
+  dot.className = state;
+  statusText.textContent = text;
+}
+
+function setSource(src) {
+  if (lastSource === src) return;
+  lastSource = src;
+  inputBadge.textContent = src.toUpperCase();
+  inputBadge.className = 'active';
+}
+
+function clearSource() {
+  lastSource = null;
+  inputBadge.textContent = '—';
+  inputBadge.className = '';
+}
+
+// ── Arm feedback ───────────────────────────────────────────────────────────
+function armAction(action) {
+  send({ type: 'arm', action });
+}
+
+function flashArmBtn(action, ok) {
+  const id = armBtnMap[action];
+  if (!id) return;
+  const btn = document.getElementById(id);
+  btn.classList.add(ok ? 'sent' : 'failed');
+  setTimeout(() => btn.classList.remove('sent', 'failed'), 1200);
+}
+
+function showToast(msg, cls) {
+  clearTimeout(toastTimer);
+  armToast.textContent = msg;
+  armToast.className = cls;
+  toastTimer = setTimeout(() => { armToast.className = ''; }, 3000);
+}
+
+// ── Keyboard ───────────────────────────────────────────────────────────────
+const ONE_SHOT_KEYS = {
+  'e': 'grab', 'E': 'grab',
+  'q': 'retract', 'Q': 'retract',
+  '1': 'pick_socks',
+  '2': 'pick_shoes',
+  '3': 'pick_towel',
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  setSource('keyboard');
+  keysHeld[e.key] = true;
+
+  if (ONE_SHOT_KEYS[e.key]) {
+    armAction(ONE_SHOT_KEYS[e.key]);
+  } else if (e.key === ' ') {
+    send({ type: 'stop' });
+  } else if (e.key === 'h' || e.key === 'H') {
+    send({ type: 'dock' });
+  }
+});
+
+document.addEventListener('keyup', (e) => { delete keysHeld[e.key]; });
+
+function keyboardVelocity() {
+  let vel = 0, omega = 0;
+  if (keysHeld['w'] || keysHeld['ArrowUp'])    vel   += 1;
+  if (keysHeld['s'] || keysHeld['ArrowDown'])  vel   -= 1;
+  if (keysHeld['a'] || keysHeld['ArrowLeft'])  omega += 1;
+  if (keysHeld['d'] || keysHeld['ArrowRight']) omega -= 1;
+  return { vel, omega };
+}
+
+// ── Gamepad ────────────────────────────────────────────────────────────────
+const GP_BTN = {
+  0: 'grab', 1: 'pick_towel', 2: 'pick_shoes', 3: 'pick_socks',
+  6: 'retract', 7: 'grab', 9: 'dock',
+};
+
+function dead(v) { return Math.abs(v) < DEADZONE ? 0 : v; }
+
+function pollGamepad() {
+  const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[0];
+  if (!gp) return { vel: 0, omega: 0 };
+
+  const lx = dead(gp.axes[0]);
+  const ly = dead(gp.axes[1]);
+  if (lx !== 0 || ly !== 0) setSource('gamepad');
+
+  gp.buttons.forEach((btn, i) => {
+    const pressed = btn.pressed || btn.value > 0.5;
+    if (pressed && !prevBtns[i]) {
+      setSource('gamepad');
+      const action = GP_BTN[i];
+      if (action === 'dock') send({ type: 'dock' });
+      else if (action)       armAction(action);
+    }
+    prevBtns[i] = pressed;
+  });
+
+  return { vel: -ly, omega: -lx };
+}
+
+// ── Movement loop @ 10 Hz ─────────────────────────────────────────────────
+setInterval(() => {
+  let vel = 0, omega = 0;
+  const gp = pollGamepad();
+
+  if (lastSource === 'gamepad') { vel = gp.vel; omega = gp.omega; }
+  else { const kb = keyboardVelocity(); vel = kb.vel; omega = kb.omega; }
+
+  if (vel !== lastVel || omega !== lastOmega) {
+    send({ type: 'move', velocity: vel, omega });
+    lastVel = vel; lastOmega = omega;
+  }
+}, 100);
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+// Hide video until camera starts
+webcamEl.style.display = 'none';
+connect();
+</script>
+</body>
+</html>
